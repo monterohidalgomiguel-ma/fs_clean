@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+.eas/
+dist/
+npm-debug.*
+*.jks
+*.p12
+*.key
+*.mobileprovision

@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Futsal Lega V3",
+    "slug": "futsal-lega-v3",
+    "version": "1.0.0",
+    "owner": "minteromiguel",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#001A33",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#001A33"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.monterohidalgo.futsal_lega_v3"
+    },
+    "android": {
+      "package": "com.monterohidalgo.futsal_lega_v3",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#001A33"
+      },
+      "permissions": [
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "La aplicación necesita acceso a la galería para subir fichas o actas de partidos."
+        }
+      ],
+      "expo-updates",
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2accbfbf-9586-4e29-93cb-b2391e4df2c6"
+      }
+    }
+  }
+}
