@@ -1,71 +1,143 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Modal, Alert, Image } from 'react-native';
-import * as ImagePicker from 'expo-image-picker'; // Importación necesaria
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { uploadPhotoToDrive } from '../services/googleSheetsService';
 
-export default function Plantilla({ players, setPlayers, onBack }) {
+export default function Plantilla({ players, setPlayers, onBack }: { players: unknown[]; setPlayers: (p: unknown[]) => Promise<void>; onBack: () => void }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   
   // Estados del formulario
-  const [name, setName] = useState('');
-  const [number, setNumber] = useState('');
+  const [nombreCompleto, setNombreCompleto] = useState('');
+  const [nominal, setNominal] = useState('');           // nombre visible en la app
+  const [fechaNacimiento, setFechaNacimiento] = useState('');
+  const [numeroLicencia, setNumeroLicencia] = useState('');
+  const [edad, setEdad] = useState('');
+  const [dorsal, setDorsal] = useState('');             // número de camiseta
   const [role, setRole] = useState('Jugador'); 
   const [posicion, setPosicion] = useState('Ala'); 
   const [photo, setPhoto] = useState(null);
 
   const posiciones = ['Portero', 'Cierre', 'Ala', 'Pívot'];
 
-  // Función REAL para subir foto desde el móvil
   const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
-    if (status !== 'granted') {
-      Alert.alert("Permiso denegado", "Se requiere acceso a la galería para subir fotos.");
-      return;
-    }
-
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.5,
-    });
-
-    if (!result.canceled) {
-      setPhoto(result.assets[0].uri);
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert("Permiso denegado", "Se requiere acceso a la galería para subir fotos.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.5,
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        setPhoto(result.assets[0].uri);
+      }
+    } catch (e) {
+      Alert.alert("Error", "No se pudo abrir la galería. " + (e instanceof Error ? e.message : String(e)));
     }
   };
 
-  const handleSave = () => {
-    if (!name.trim()) return Alert.alert("Error", "El nombre es obligatorio");
-    
+  const handleSave = async () => {
+    if (!nombreCompleto.trim()) return Alert.alert("Error", "El nombre completo es obligatorio");
+    if (!nominal.trim()) return Alert.alert("Error", "El nombre nominal es obligatorio");
+
+    const playerId = editingId || Date.now().toString();
+    let photoUrl = photo;
+    if (photo && (String(photo).startsWith('file://') || String(photo).startsWith('content://'))) {
+      setUploadingPhoto(true);
+      try {
+        let base64: string;
+        try {
+          base64 = await FileSystem.readAsStringAsync(photo, { encoding: FileSystem.EncodingType.Base64 });
+        } catch (readErr) {
+          // En Android, content:// a veces no es legible directamente; copiar a caché y leer
+          const tempUri = `${FileSystem.cacheDirectory}plantilla_photo_${Date.now()}.jpg`;
+          await FileSystem.copyAsync({ from: photo, to: tempUri });
+          base64 = await FileSystem.readAsStringAsync(tempUri, { encoding: FileSystem.EncodingType.Base64 });
+          await FileSystem.deleteAsync(tempUri, { idempotent: true });
+        }
+        if (!base64 || base64.length === 0) {
+          Alert.alert("Error", "No se pudo leer la imagen. Prueba con otra foto.");
+          setUploadingPhoto(false);
+          return;
+        }
+        // Guardar copia en la memoria del móvil (persiste al cerrar la app)
+        const dir = `${FileSystem.documentDirectory}player_photos`;
+        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+        const localPath = `${dir}/${playerId}.jpg`;
+        await FileSystem.writeAsStringAsync(localPath, base64, { encoding: FileSystem.EncodingType.Base64 });
+        photoUrl = localPath;
+
+        // Subir también a Drive (respaldo)
+        try {
+          const res = await uploadPhotoToDrive(base64, nominal.trim());
+          if (!res.success) {
+            Alert.alert("Aviso", res.message || "La foto se guardó en el móvil pero no se pudo subir a Drive.");
+          }
+        } catch (_) {
+          // La foto ya está guardada localmente; solo avisamos si falla Drive
+          Alert.alert("Aviso", "La foto se guardó en el móvil pero no se pudo subir a Drive. Comprueba la conexión.");
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        Alert.alert("Error al guardar foto", msg || "Comprueba la conexión y vuelve a intentarlo.");
+      } finally {
+        setUploadingPhoto(false);
+      }
+    }
+
     const playerData = { 
-      id: editingId || Date.now().toString(), 
-      name, 
-      number: role === 'Jugador' ? number : '', 
+      id: playerId, 
+      name: nominal,
+      number: role === 'Jugador' ? dorsal : '', 
       role,
       posicion: role === 'Jugador' ? posicion : 'Staff',
-      photo 
+      photo: photoUrl,
+      nombreCompleto,
+      nominal,
+      fechaNacimiento,
+      numeroLicencia,
+      edad
     };
 
     if (editingId) {
-      setPlayers(players.map(p => p.id === editingId ? playerData : p));
+      await setPlayers(players.map(p => p.id === editingId ? playerData : p));
     } else {
-      setPlayers([...players, playerData]);
+      await setPlayers([...players, playerData]);
     }
     resetForm();
   };
 
   const resetForm = () => {
-    setName(''); setNumber(''); setRole('Jugador'); 
-    setPosicion('Ala'); setPhoto(null);
-    setEditingId(null); setModalVisible(false);
+    setNombreCompleto(''); 
+    setNominal(''); 
+    setFechaNacimiento('');
+    setNumeroLicencia('');
+    setEdad('');
+    setDorsal(''); 
+    setRole('Jugador'); 
+    setPosicion('Ala'); 
+    setPhoto(null);
+    setEditingId(null); 
+    setModalVisible(false);
   };
 
   const startEdit = (p) => {
     setEditingId(p.id);
-    setName(p.name);
-    setNumber(p.number);
+    // Recuperamos datos extendidos si existen; si no, usamos el shape antiguo
+    setNombreCompleto(p.nombreCompleto || p.name || '');
+    setNominal(p.nominal || p.name || '');
+    setFechaNacimiento(p.fechaNacimiento || '');
+    setNumeroLicencia(p.numeroLicencia || '');
+    setEdad(p.edad || '');
+    setDorsal(p.number || '');
     setRole(p.role);
     setPosicion(p.posicion || 'Ala');
     setPhoto(p.photo || null);
@@ -80,7 +152,7 @@ export default function Plantilla({ players, setPlayers, onBack }) {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <TouchableOpacity onPress={onBack} style={styles.backBtn}>
         <Text style={styles.backTxt}>← VOLVER</Text>
       </TouchableOpacity>
@@ -92,33 +164,37 @@ export default function Plantilla({ players, setPlayers, onBack }) {
       </TouchableOpacity>
 
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-        {players.map(p => (
-          <View key={p.id} style={[styles.card, p.role === 'Monitor' && styles.cardMonitor]}>
-            <View style={styles.cardInfo}>
-              <View style={styles.miniPhotoContainer}>
-                {p.photo ? (
-                  <Image source={{ uri: p.photo }} style={styles.miniPhoto} />
-                ) : (
-                  <Text style={styles.photoPlaceholderTxt}>{p.name[0].toUpperCase()}</Text>
-                )}
+        {players.map(p => {
+          const visibleName = p.nominal || p.name || '';
+          const inicial = visibleName ? visibleName[0].toUpperCase() : '?';
+          return (
+            <View key={p.id} style={[styles.card, p.role === 'Monitor' && styles.cardMonitor]}>
+              <View style={styles.cardInfo}>
+                <View style={styles.miniPhotoContainer}>
+                  {p.photo ? (
+                    <Image source={{ uri: p.photo }} style={styles.miniPhoto} />
+                  ) : (
+                    <Text style={styles.photoPlaceholderTxt}>{inicial}</Text>
+                  )}
+                </View>
+                <View>
+                  <Text style={styles.pName}>{visibleName}</Text>
+                  <Text style={styles.pRole}>
+                    {p.role === 'Jugador' ? `${p.posicion} | Nº ${p.number}` : 'Monitor / Staff'}
+                  </Text>
+                </View>
               </View>
-              <View>
-                <Text style={styles.pName}>{p.name}</Text>
-                <Text style={styles.pRole}>
-                  {p.role === 'Jugador' ? `${p.posicion} | Nº ${p.number}` : 'Monitor / Staff'}
-                </Text>
+              <View style={styles.actions}>
+                <TouchableOpacity onPress={() => startEdit(p)} style={styles.editBtn}>
+                  <Text style={styles.btnTxt}>EDITAR</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => deletePlayer(p.id)} style={styles.delBtn}>
+                  <Text style={styles.btnTxt}>X</Text>
+                </TouchableOpacity>
               </View>
             </View>
-            <View style={styles.actions}>
-              <TouchableOpacity onPress={() => startEdit(p)} style={styles.editBtn}>
-                <Text style={styles.btnTxt}>EDITAR</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => deletePlayer(p.id)} style={styles.delBtn}>
-                <Text style={styles.btnTxt}>X</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))}
+          );
+        })}
       </ScrollView>
 
       <Modal visible={modalVisible} transparent animationType="slide">
@@ -138,7 +214,51 @@ export default function Plantilla({ players, setPlayers, onBack }) {
                 )}
               </TouchableOpacity>
 
-              <TextInput style={styles.input} placeholder="Nombre completo" value={name} onChangeText={setName} placeholderTextColor="#999" />
+              {/* nombreCompleto */}
+              <TextInput
+                style={styles.input}
+                placeholder="Nombre completo (DNI / ficha)"
+                value={nombreCompleto}
+                onChangeText={setNombreCompleto}
+                placeholderTextColor="#999"
+              />
+
+              {/* nominal */}
+              <TextInput
+                style={styles.input}
+                placeholder="Nombre nominal visible en la app"
+                value={nominal}
+                onChangeText={setNominal}
+                placeholderTextColor="#999"
+              />
+
+              {/* fechaNacimiento */}
+              <TextInput
+                style={styles.input}
+                placeholder="Fecha de nacimiento (ej: 01/01/2010)"
+                value={fechaNacimiento}
+                onChangeText={setFechaNacimiento}
+                placeholderTextColor="#999"
+              />
+
+              {/* numeroLicencia */}
+              <TextInput
+                style={styles.input}
+                placeholder="Número de licencia federativa"
+                value={numeroLicencia}
+                onChangeText={setNumeroLicencia}
+                placeholderTextColor="#999"
+              />
+
+              {/* edad */}
+              <TextInput
+                style={styles.input}
+                placeholder="Edad (años)"
+                value={edad}
+                onChangeText={setEdad}
+                keyboardType="numeric"
+                placeholderTextColor="#999"
+              />
 
               <View style={styles.roleRow}>
                 {['Jugador', 'Monitor'].map(r => (
@@ -150,7 +270,15 @@ export default function Plantilla({ players, setPlayers, onBack }) {
 
               {role === 'Jugador' && (
                 <View style={{width: '100%'}}>
-                  <TextInput style={styles.input} placeholder="Dorsal / Número" value={number} onChangeText={setNumber} keyboardType="numeric" placeholderTextColor="#999" />
+                  {/* dorsal */}
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Dorsal / Número"
+                    value={dorsal}
+                    onChangeText={setDorsal}
+                    keyboardType="numeric"
+                    placeholderTextColor="#999"
+                  />
                   <Text style={styles.label}>POSICIÓN EN EL CAMPO:</Text>
                   <View style={styles.posRow}>
                     {posiciones.map(pos => (
@@ -162,8 +290,8 @@ export default function Plantilla({ players, setPlayers, onBack }) {
                 </View>
               )}
 
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                <Text style={styles.saveBtnTxt}>GUARDAR EN PLANTILLA</Text>
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={uploadingPhoto}>
+                <Text style={styles.saveBtnTxt}>{uploadingPhoto ? 'SUBIENDO FOTO...' : 'GUARDAR EN PLANTILLA'}</Text>
               </TouchableOpacity>
               
               <TouchableOpacity onPress={resetForm}>
@@ -173,12 +301,12 @@ export default function Plantilla({ players, setPlayers, onBack }) {
           </ScrollView>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#001A33', padding: 20, paddingTop: 50 },
+  container: { flex: 1, backgroundColor: '#001A33', padding: 20 },
   backBtn: { marginBottom: 15 }, 
   backTxt: { color: '#1565C0', fontWeight: 'bold' },
   title: { color: '#FFF', fontSize: 26, fontWeight: '900', marginBottom: 20 },

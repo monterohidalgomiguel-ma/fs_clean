@@ -1,4 +1,4 @@
-package com.monterohidalgo.futsal_lega_v3
+package com.monterohidalgo.futsal.lega.v4
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

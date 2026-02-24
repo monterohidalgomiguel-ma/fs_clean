@@ -1,10 +1,32 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { getListaEquipos } from '../storage/localStorage';
 import { FontAwesome } from '@expo/vector-icons';
+import GestionDatosModal from './GestionDatosModal';
 
-export default function MenuPrincipal({ equipoNombre, temporadaNombre, onSelect }: any) {
+export default function MenuPrincipal({ 
+  equipoNombre, 
+  temporadaNombre, 
+  onSelect, 
+  onExit,
+  players = [],
+  partidos = [],
+  entrenos = [],
+  savePlayers,
+  savePartidos,
+  saveEntrenos,
+  onCambioEquipo,
+}: any) {
+  const [gestionVisible, setGestionVisible] = useState(false);
+  const [cambioEquipoVisible, setCambioEquipoVisible] = useState(false);
+  const [listaEquipos, setListaEquipos] = useState<any[]>([]);
+
+  useEffect(() => {
+    getListaEquipos().then(setListaEquipos);
+  }, [cambioEquipoVisible]);
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Cabecera Identificativa */}
       <View style={styles.headerMini}>
         <Text style={styles.clubText}>{equipoNombre}</Text>
@@ -13,7 +35,7 @@ export default function MenuPrincipal({ equipoNombre, temporadaNombre, onSelect 
 
       <Text style={styles.mainTitle}>GESTIÓN TÁCTICA</Text>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 100 }]}>
         {/* FILA 1: Plantilla y Entrenos */}
         <View style={styles.row}>
           <MenuBtn 
@@ -62,13 +84,83 @@ export default function MenuPrincipal({ equipoNombre, temporadaNombre, onSelect 
           />
         </View>
 
-        {/* Botón para cambiar de equipo */}
-        <TouchableOpacity style={styles.btnVolver} onPress={() => onSelect('VOLVER')}>
+        {/* FILA 4: Calendario */}
+        <View style={styles.row}>
+          <MenuBtn 
+            title="CALENDARIO" 
+            icon="calendar" 
+            color="#E17055" 
+            onPress={() => onSelect('CALENDARIO')} 
+          />
+        </View>
+
+        {/* FILA 5: Gestión de Datos y Ayuda */}
+        <View style={styles.row}>
+          <MenuBtn 
+            title="GESTIÓN DE DATOS" 
+            icon="cloud-upload" 
+            color="#9B59B6" 
+            onPress={() => setGestionVisible(true)} 
+          />
+          <MenuBtn 
+            title="AYUDA" 
+            icon="question-circle" 
+            color="#00BFA5" 
+            onPress={() => onSelect('AYUDA')} 
+          />
+        </View>
+
+        {/* Botón para cambiar de equipo - muestra lista de equipos activos */}
+        <TouchableOpacity style={styles.btnVolver} onPress={() => setCambioEquipoVisible(true)}>
           <FontAwesome name="exchange" size={14} color="#FF4757" />
           <Text style={styles.btnVolverTxt}>CAMBIAR DE EQUIPO / TEMPORADA</Text>
         </TouchableOpacity>
+
+        {/* Botón para salir de la aplicación */}
+        <TouchableOpacity style={styles.btnSalir} onPress={onExit}>
+          <FontAwesome name="power-off" size={14} color="#FFFFFF" />
+          <Text style={styles.btnSalirTxt}>SALIR DE LA APLICACIÓN</Text>
+        </TouchableOpacity>
       </ScrollView>
-    </View>
+
+      <GestionDatosModal
+        visible={gestionVisible}
+        onClose={() => setGestionVisible(false)}
+        players={players}
+        partidos={partidos}
+        entrenos={entrenos}
+        setPlayers={savePlayers}
+        setPartidos={savePartidos}
+        setEntrenos={saveEntrenos}
+      />
+
+      <Modal visible={cambioEquipoVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCambioContent}>
+            <Text style={styles.modalCambioTitle}>CAMBIO DE EQUIPO</Text>
+            <Text style={styles.modalCambioSub}>Selecciona un equipo activo</Text>
+            <ScrollView style={{ maxHeight: 300 }}>
+              {listaEquipos.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.equipoCard}
+                  onPress={() => {
+                    onCambioEquipo?.({ equipo: item.nombre, temporada: item.temporada });
+                    setCambioEquipoVisible(false);
+                  }}
+                >
+                  <Text style={styles.equipoCardTitle}>{item.nombre}</Text>
+                  <Text style={styles.equipoCardSub}>{item.temporada}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <TouchableOpacity style={styles.btnCerrarCambio} onPress={() => setCambioEquipoVisible(false)}>
+              <Text style={styles.btnCerrarCambioTxt}>CERRAR</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
   );
 }
 
@@ -127,14 +219,14 @@ const styles = StyleSheet.create({
   row: { 
     flexDirection: 'row', 
     justifyContent: 'space-between', 
-    marginBottom: 18, 
-    gap: 15 
+    marginBottom: 14, 
+    gap: 12 
   },
   card: { 
     flex: 1, 
     backgroundColor: '#012E57', 
-    borderRadius: 20, 
-    paddingVertical: 20, 
+    borderRadius: 16, 
+    paddingVertical: 16, 
     alignItems: 'center',
     borderTopWidth: 4,
     elevation: 8, // Sombra Android
@@ -144,16 +236,16 @@ const styles = StyleSheet.create({
     shadowRadius: 5
   },
   iconCircle: { 
-    width: 55, 
-    height: 55, 
-    borderRadius: 28, 
+    width: 48, 
+    height: 48, 
+    borderRadius: 24, 
     justifyContent: 'center', 
     alignItems: 'center', 
     marginBottom: 10 
   },
   cardTitle: { 
     color: '#FFF', 
-    fontSize: 13, 
+    fontSize: 11, 
     fontWeight: 'bold', 
     letterSpacing: 0.5 
   },
@@ -173,5 +265,29 @@ const styles = StyleSheet.create({
     color: '#FF4757', 
     fontSize: 12, 
     fontWeight: 'bold' 
-  }
+  },
+  btnSalir: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    padding: 15,
+    borderRadius: 15,
+    backgroundColor: '#FF4757'
+  },
+  btnSalirTxt: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold'
+  },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', alignItems: 'center' },
+  modalCambioContent: { backgroundColor: '#012E57', width: '90%', borderRadius: 15, padding: 20 },
+  modalCambioTitle: { color: '#FFF', fontSize: 18, fontWeight: 'bold', textAlign: 'center', marginBottom: 4 },
+  modalCambioSub: { color: '#00aaff', fontSize: 11, textAlign: 'center', marginBottom: 15 },
+  equipoCard: { backgroundColor: '#001A33', padding: 14, borderRadius: 10, marginBottom: 8 },
+  equipoCardTitle: { color: '#FFF', fontSize: 15, fontWeight: 'bold' },
+  equipoCardSub: { color: '#00aaff', fontSize: 12, marginTop: 4 },
+  btnCerrarCambio: { backgroundColor: '#C62828', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 15 },
+  btnCerrarCambioTxt: { color: '#FFF', fontWeight: 'bold' }
 });

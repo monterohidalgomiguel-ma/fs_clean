@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-export default function Historico({ historico, setHistorico, onBack }) {
+export default function Historico({ historico, setHistorico, onBack }: { historico: unknown[]; setHistorico: (h: unknown[]) => void; onBack: () => void }) {
 
   const eliminarTemporada = (id) => {
     Alert.alert(
@@ -37,7 +38,7 @@ export default function Historico({ historico, setHistorico, onBack }) {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <TouchableOpacity onPress={onBack} style={styles.backContainer}>
         <Text style={styles.backBtn}>← VOLVER AL MENÚ</Text>
       </TouchableOpacity>
@@ -78,12 +79,12 @@ export default function Historico({ historico, setHistorico, onBack }) {
           ))
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#001A33', padding: 25, paddingTop: 60 },
+  container: { flex: 1, backgroundColor: '#001A33', padding: 25 },
   backContainer: { marginBottom: 20 },
   backBtn: { color: '#1565C0', fontWeight: 'bold', fontSize: 14 },
   title: { color: '#fff', fontSize: 28, fontWeight: '900' },

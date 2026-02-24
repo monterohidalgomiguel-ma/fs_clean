@@ -1,0 +1,7 @@
+Archivo				Campo			Antes		Ahora
+package.json			version			1.6.3		1.6.4
+app.json			expo.version		1.6.3		1.6.4
+app.json			android.versionCode	10		11
+app.json			ios.buildNumber		10		11
+android/app/build.gradle	versionCode		10		11
+android/app/build.gradle	versionName		1.6.3		1.6.4

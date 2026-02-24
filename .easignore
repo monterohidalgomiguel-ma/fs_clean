@@ -1,10 +1,4 @@
-node_modules
-.expo
-.eas
-.git
-.gitignore
-*.zip
-*.tar.gz
-*.log
-Thumbs.db
-.DS_Store
+android/
+ios/
+node_modules/
+.gradle/

@@ -1,73 +1,64 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, TextInput, ScrollView, Alert, Modal } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { FontAwesome } from '@expo/vector-icons'; // Asegúrate de tener esto o usa Ionicons
+import { View, Text, TouchableOpacity, StyleSheet, TextInput, ScrollView, Modal, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { FontAwesome } from '@expo/vector-icons';
+import { getListaEquipos, setListaEquipos, setStorageMode } from '../storage/localStorage';
 
-export default function SelectorEquipo({ onConfirm }) {
-  const [listaEquipos, setListaEquipos] = useState([]);
+type EquipoItem = { id: number; nombre: string; temporada: string };
+
+export default function SelectorEquipo({ onConfirm }: { onConfirm: (arg: { equipo: string; temporada: string }) => void }) {
+  const [listaEquipos, setListaEquiposState] = useState<EquipoItem[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
-  
-  // Estados para el formulario de nuevo equipo
   const [nuevoNombre, setNuevoNombre] = useState('');
   const [nuevaTemporada, setNuevaTemporada] = useState('2025-26');
 
-  // 1. Cargar la lista de equipos guardada al iniciar
   useEffect(() => {
-    cargarListaEquipos();
+    getListaEquipos().then(setListaEquiposState);
   }, []);
 
-  const cargarListaEquipos = async () => {
-    try {
-      const json = await AsyncStorage.getItem('@config_lista_equipos_v3');
-      if (json) {
-        setListaEquipos(JSON.parse(json));
-      } else {
-        // Si no hay nada, creamos el Leganés por defecto
-        const defaultTeam = [{ id: 1, nombre: 'Leganés Amas B', temporada: '2025-26' }];
-        setListaEquipos(defaultTeam);
-        await AsyncStorage.setItem('@config_lista_equipos_v3', JSON.stringify(defaultTeam));
-      }
-    } catch (e) {
-      console.error("Error cargando equipos", e);
-    }
-  };
-
-  // 2. Función para guardar un nuevo equipo
   const handleCrearEquipo = async () => {
     if (!nuevoNombre.trim()) {
       Alert.alert("Error", "Debes poner un nombre al equipo");
       return;
     }
-
-    const nuevoItem = {
-      id: Date.now(), // ID único basado en la fecha
+    const nuevoItem: EquipoItem = {
+      id: Date.now(),
       nombre: nuevoNombre.trim(),
       temporada: nuevaTemporada.trim()
     };
-
     const nuevaLista = [...listaEquipos, nuevoItem];
-    setListaEquipos(nuevaLista);
-    await AsyncStorage.setItem('@config_lista_equipos_v3', JSON.stringify(nuevaLista));
-    
+    setListaEquiposState(nuevaLista);
+    await setListaEquipos(nuevaLista);
     setNuevoNombre('');
-    setModalVisible(false); // Cerramos el formulario
+    setModalVisible(false);
+    Alert.alert(
+      '¿Dónde desea guardar los datos de este equipo?',
+      'Puede cambiar esta opción más tarde.',
+      [
+        { text: 'Solo en el teléfono', onPress: () => setStorageMode('local') },
+        { text: 'Solo en la nube', onPress: () => setStorageMode('cloud') },
+        { text: 'Ambos', onPress: () => setStorageMode('both') },
+      ]
+    );
   };
 
-  // 3. Función para borrar un equipo de la lista (opcional)
-  const handleBorrar = (id) => {
+  const handleBorrar = (id: number) => {
     Alert.alert("Borrar", "¿Eliminar este acceso directo? (Los datos de jugadores no se borran, solo el acceso)", [
       { text: "Cancelar" },
-      { text: "Borrar", onPress: async () => {
+      {
+        text: "Borrar",
+        onPress: async () => {
           const nuevaLista = listaEquipos.filter(e => e.id !== id);
-          setListaEquipos(nuevaLista);
-          await AsyncStorage.setItem('@config_lista_equipos_v3', JSON.stringify(nuevaLista));
-        }, style: 'destructive'
+          setListaEquiposState(nuevaLista);
+          await setListaEquipos(nuevaLista);
+        },
+        style: 'destructive'
       }
     ]);
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <Text style={styles.title}>MIS EQUIPOS</Text>
       <Text style={styles.subTitle}>Selecciona para cargar datos</Text>
 
@@ -76,7 +67,7 @@ export default function SelectorEquipo({ onConfirm }) {
           <TouchableOpacity 
             key={item.id} 
             style={styles.card} 
-            onPress={() => onConfirm(item.nombre, item.temporada)} // AQUÍ CONECTAMOS CON APP.TSX
+            onPress={() => onConfirm({ equipo: item.nombre, temporada: item.temporada })}
           >
             <View>
               <Text style={styles.cardTitle}>{item.nombre}</Text>
@@ -129,12 +120,12 @@ export default function SelectorEquipo({ onConfirm }) {
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#001A33', padding: 20, paddingTop: 50 },
+  container: { flex: 1, backgroundColor: '#001A33', padding: 20 },
   title: { color: '#FFF', fontSize: 28, fontWeight: 'bold', textAlign: 'center', marginBottom: 5 },
   subTitle: { color: '#4CC9F0', fontSize: 14, textAlign: 'center', marginBottom: 30 },
   scroll: { flex: 1 },

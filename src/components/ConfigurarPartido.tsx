@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { todayFormatted } from '../utils/dateFormat';
 
-export default function ConfigurarPartido({ players, onStartMatch, onBack }: any) {
+export default function ConfigurarPartido({ players, onStartMatch, onBack }: { players: unknown[]; onStartMatch: (c: unknown, r: unknown) => void; onBack: () => void }) {
   const [partido, setPartido] = useState({
     rival: '',
-    fecha: new Date().toLocaleDateString(),
+    fecha: todayFormatted(),
     numPartes: '2',          
     duracionParte: '20',     
     jugadoresEnPista: '5' 

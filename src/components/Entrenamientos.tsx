@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { todayFormatted } from '../utils/dateFormat';
 
-export default function Entrenamientos({ players, entrenos, setEntrenos, editItem, onBack }) {
-  const [fecha, setFecha] = useState(editItem?.fecha || new Date().toLocaleDateString());
+export default function Entrenamientos({ players, entrenos, setEntrenos, editItem, onBack }: { players: unknown[]; entrenos: unknown[]; setEntrenos: (e: unknown[]) => Promise<void>; editItem: unknown; onBack: () => void }) {
+  const [fecha, setFecha] = useState(editItem?.fecha || todayFormatted());
   const [asistencia, setAsistencia] = useState([]);
 
   // --- FUNCIÓN DE ORDENACIÓN ESTRICTA ---
@@ -56,7 +58,7 @@ export default function Entrenamientos({ players, entrenos, setEntrenos, editIte
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={onBack}><Text style={styles.backBtn}>← CANCELAR</Text></TouchableOpacity>
         <Text style={styles.title}>{editItem ? 'EDITAR SESIÓN' : 'NUEVA SESIÓN'}</Text>
@@ -103,9 +105,9 @@ export default function Entrenamientos({ players, entrenos, setEntrenos, editIte
             </View>
           </View>
         ))}
-        <View style={{ height: 60 }} />
+        <View style={{ height: 100 }} />
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
